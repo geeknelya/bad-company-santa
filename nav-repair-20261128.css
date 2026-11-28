@@ -1,0 +1,22 @@
+/* BAD COMPANY: stable fixed navigation + restore illustrated tree */
+:root{--bc-nav-height:88px}
+html,body{overflow-x:hidden}
+#app{padding-bottom:calc(var(--bc-nav-height) + env(safe-area-inset-bottom) + 12px)!important}
+#home.exact-home{overflow:hidden!important}
+#home.exact-home .exact-canvas{margin-bottom:-20.5%!important}
+body.on-home #app{padding-bottom:calc(var(--bc-nav-height) + env(safe-area-inset-bottom))!important}
+#home .exact-hit[aria-label="Главная"],#home .exact-hit[aria-label="Наша ёлка"],#home .exact-hit[aria-label="Создать украшение"],#home .exact-hit[aria-label="Управление"]{display:none!important}
+.bc-nav-2026{position:fixed!important;z-index:2147483000;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,707px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch;gap:4px;background:linear-gradient(180deg,#240e35f5,#180821 95%);border-top:1px solid #9d43d5;border-radius:25px 25px 0 0;box-shadow:0 -7px 24px #0e061fce;backdrop-filter:blur(12px);padding:7px 9px calc(8px + env(safe-area-inset-bottom));min-height:var(--bc-nav-height)}
+.bc-nav-2026 button{appearance:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:4px 1px;border:1px solid transparent;border-radius:17px;background:transparent;color:#fff;line-height:1.14}
+.bc-nav-2026 button i{font-style:normal;font-size:26px;display:block}.bc-nav-2026 button span{font-size:clamp(10px,2.6vw,14px);font-weight:550;text-align:center}
+.bc-nav-2026 button.active{border-color:#d470fd;background:#611d8a99;box-shadow:inset 0 0 12px #bf5cff44,0 0 11px #c650efaa}
+#tree .panel{margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}
+#tree .panel>p.center:first-child{display:none}
+#treebox.treebox{position:relative;overflow:hidden;min-height:460px;height:calc(100dvh - 230px);max-height:900px;border-radius:16px;background-position:center;background-size:cover}
+#treebox .bc-tree-snow{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#treebox .bc-tree-snow span{position:absolute;top:-5%;left:var(--left);color:#fff;opacity:.8;font-size:var(--size);animation:bc-snowfall var(--speed) linear infinite;animation-delay:var(--delay);text-shadow:0 0 4px #fff}
+@keyframes bc-snowfall{to{transform:translate3d(18px,115vh,0) rotate(160deg)}}
+#treeornaments{display:none!important}
+#tree .panel>.note{padding:6px 12px;text-align:center}
+#tree .panel>button{margin:8px 3% 16px;width:94%}
+@media(prefers-reduced-motion:reduce){#treebox .bc-tree-snow span{animation:none}}
