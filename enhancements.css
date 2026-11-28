@@ -1,0 +1,29 @@
+/* BAD COMPANY 2026: preview enhancements */
+:root{--bc-purple:#b84dff}
+body:not(.on-home) .app{padding-bottom:calc(116px + env(safe-area-inset-bottom))!important}
+.bc-fixed-nav{position:fixed;z-index:9999;left:50%;bottom:0;transform:translateX(-50%);width:min(100%,540px);padding:9px 10px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(180deg,#1a0928ef,#100419fc);border-top:1px solid #b74dff99;box-shadow:0 -8px 28px #0a0015bb;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;backdrop-filter:blur(14px);border-radius:24px 24px 0 0}
+.bc-fixed-nav button{padding:6px 1px;min-height:59px;display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;color:#fff;background:transparent;border:1px solid transparent;border-radius:16px;line-height:1.1}
+.bc-fixed-nav button strong{font-size:25px}.bc-fixed-nav button span{font-size:clamp(10px,2.7vw,13px)}
+.bc-fixed-nav button.is-active{background:#7720ad6b;border-color:#db87ff;box-shadow:0 0 14px #bb39ff88}
+body.on-home .bc-fixed-nav{display:none}
+body.on-home .exact-hit[aria-label="Главная"],body.on-home .exact-hit[aria-label="Наша ёлка"],body.on-home .exact-hit[aria-label="Создать украшение"],body.on-home .exact-hit[aria-label="Управление"]{position:fixed!important;pointer-events:none!important}
+#tree .panel{padding:0!important;border:0!important;background:transparent!important;box-shadow:none!important}
+#tree .panel>p.center:first-child{display:none}
+#treebox{position:relative!important;width:100%;height:calc(100dvh - 155px)!important;min-height:520px;max-height:980px;background:#0d071b!important;border:0!important;border-radius:0!important;overflow:hidden;touch-action:pan-y}
+.bc-tree-canvas{display:block;width:100%;height:100%;touch-action:none}
+#treebox .tree-scene-glow{pointer-events:none}
+#treeornaments{position:absolute;inset:0;pointer-events:none}
+#treeornaments .ornament{pointer-events:auto;filter:drop-shadow(0 3px 7px #000a);border-radius:50%;animation:bc-swing 4s ease-in-out infinite alternate}
+@keyframes bc-swing{to{transform:rotate(4deg)}}
+#tree .panel>.note{padding:10px 12px}
+#tree .panel>.primary{margin:0 4% 14px;width:92%}
+.ornament-stage{transform-style:preserve-3d;transition:transform .12s ease;perspective:700px}
+.ornament-stage::after{content:"";position:absolute;inset:4%;border-radius:50%;pointer-events:none;background:radial-gradient(ellipse at 29% 20%,#ffffff55,transparent 33%),radial-gradient(ellipse at 65% 81%,#13002caa,transparent 45%);mix-blend-mode:screen;clip-path:var(--shape-clip,circle(43% at 50% 52%))}
+.bc-orbit-controls{margin:12px 0 20px;color:#ead1ff;text-align:center}
+.bc-orbit-controls label{display:flex;gap:12px;justify-content:center;align-items:center}
+.bc-orbit-controls input{width:55%;accent-color:#ba55ed}
+.bc-orbit-controls small{display:block;color:#d1a7e8;margin-top:7px}
+.bc-admin{padding:12px;margin-top:14px;border:1px solid #bd5bf8;border-radius:15px;background:#2a103c}
+.bc-admin[hidden]{display:none!important}.bc-admin table{width:100%;border-collapse:collapse;font-size:12px}
+.bc-admin th,.bc-admin td{padding:7px 4px;border-bottom:1px solid #ffffff30;text-align:left;word-break:break-word}
+@media(prefers-reduced-motion:reduce){.bc-fixed-nav *,#treeornaments .ornament{animation:none!important}}
