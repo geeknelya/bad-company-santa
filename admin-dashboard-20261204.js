@@ -41,6 +41,8 @@ async function loadAdmin(){
   if(loading||!unlocked)return;
   loading=true;
   const error=$('bc-admin-msg'),dashboard=$('bc-admin-dashboard'),list=$('bc-admin-list');
+  if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
+  text(error,'🔐 Проверяем доступ…');
   try{
     // Server verifies signed Telegram initData + ADMIN_TELEGRAM_ID before
     // returning anything. A hidden gesture is NOT an access-control mechanism.
@@ -82,8 +84,11 @@ async function loadAdmin(){
     }
   }catch(e){
     if(!unlocked)return;
+    // Keep diagnostic visible only after the five-tap gesture.
+    // Previously a 403 silently hid the panel, making the gesture look broken.
     if(e.message.startsWith('Нет прав администратора')){
-      hideAdmin();
+      if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
+      text(error,'🔒 Доступ пока не настроен: проверь ADMIN_TELEGRAM_ID в Cloudflare. Он должен совпадать с Telegram ID твоего аккаунта.');
       return;
     }
     if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
@@ -93,8 +98,9 @@ async function loadAdmin(){
 const heading=document.querySelector('#admin .heading');
 let presses=0,lastPress=0;
 if(heading){
+  heading.style.touchAction='manipulation';
   heading.addEventListener('click',event=>{
-    if(event.target.closest('button'))return;
+    if(event.target instanceof Element && event.target.closest('button'))return;
     const now=Date.now();
     presses=(now-lastPress>3500)?1:presses+1;
     lastPress=now;
