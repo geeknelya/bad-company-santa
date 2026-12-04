@@ -38,7 +38,7 @@
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 401)
-          throw new Error('Telegram не подтвердил авторизацию. Полностью закрой мини-приложение и открой его заново из бота.');
+          throw new Error('Сервер отклонил подпись Telegram (401). Проверь в Cloudflare секрет BOT_TOKEN: он должен быть от того же бота, через которого открывается приложение. Затем перезапусти мини-приложение.');
         throw new Error(data.error || 'Сервер временно недоступен. Попробуй ещё раз.');
       }
       return data;
