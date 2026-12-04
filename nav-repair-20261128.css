@@ -25,3 +25,8 @@ body.on-home #app{padding-bottom:calc(var(--bc-nav-height) + env(safe-area-inset
 #tree .panel>.note{padding:6px 12px;text-align:center}
 #tree .panel>button{margin:8px 3% 16px;width:94%}
 @media(prefers-reduced-motion:reduce){#treebox .bc-tree-snow span{animation:none}}
+
+/* Remove tree and ornament areas completely; keep registration and other screens. */
+#tree,#create{display:none!important}
+.bc-nav-2026{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#home .exact-hit[aria-label="Наша ёлка"],#home .exact-hit[aria-label="Создать украшение"]{display:none!important;pointer-events:none!important}
