@@ -153,11 +153,11 @@
         const data=response.addresses||{};
         for(const [key,value] of [['wb',data.wb],['ozon',data.ozon],['addrcomment',data.comment]]){
           const el=$(key);
-          if(el && !el.dataset.bcEdited)el.value=value||'';
+          if(el && !el.dataset.bcEdited && typeof value==='string' && value.length)el.value=value;
         }
       }else{
         const el=$('wish');
-        if(el&&!el.dataset.bcEdited)el.value=response.wishes?.wish_text||'';
+        if(el&&!el.dataset.bcEdited && response.wishes?.wish_text)el.value=response.wishes.wish_text;
       }
     }catch(e){
       const el=$(target);
