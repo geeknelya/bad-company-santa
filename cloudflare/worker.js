@@ -122,10 +122,6 @@ export default {async fetch(req,env){
      completed:matches.n>0&&matches.n===participants.n,drawn:matches.n},200,origin);
   }
   // Returns ONLY this authenticated participant's assigned recipient details.
-  if(path==='/api/ward'&&req.method==='GET'){
-   // Private anonymous messaging. Exactly two permitted conversation views:
-  // 'ward': my assigned recipient. 'santa': the Santa assigned to me.
-  // Never send the other person's telegram_id or giver_id to the client.
   if(path==='/api/chat'&&(req.method==='GET'||req.method==='POST')){
    if(!await registered(env,id))return reply({error:'Register first'},403,origin);
    if(Date.now()<DRAW_AT)return reply({status:'pending',error:'Chat opens after the drawing'},409,origin);
@@ -160,6 +156,8 @@ export default {async fetch(req,env){
    if(!inserted.meta?.changes)return reply({error:'Please wait 5 seconds before another message'},429,origin);
    return reply({success:true},200,origin);
   }
+  // Returns ONLY this authenticated participant's assigned recipient details.
+  if(path==='/api/ward'&&req.method==='GET'){
   if(!await registered(env,id))return reply({error:'Register first'},403,origin);
    if(Date.now()<DRAW_AT)return reply({status:'pending',scheduled_at:'2026-12-06T20:59:00Z'},200,origin);
    const row=await env.DB.prepare(`
