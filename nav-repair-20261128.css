@@ -4,7 +4,9 @@ html,body{overflow-x:hidden}
 #app{padding-bottom:calc(var(--bc-nav-height) + env(safe-area-inset-bottom) + 12px)!important}
 /* Clip the poster at the parent, NEVER shrink the inner 707x1536 layout.
    Clock and clickable hotspots use the full poster coordinates. */
-#home.exact-home{display:block!important;aspect-ratio:707 / 1390!important;height:auto!important;overflow:hidden!important;position:relative!important}
+#home.exact-home{aspect-ratio:707 / 1390!important;height:auto!important;overflow:hidden!important;position:relative!important}
+/* Make sure inactive poster is completely absent, not a leftover strip on internal pages. */
+body:not(.on-home) #home.exact-home{display:none!important}
 #home.exact-home .exact-canvas{aspect-ratio:707 / 1536!important;width:100%!important;height:auto!important;min-height:0!important;margin:0!important;overflow:hidden!important;position:relative!important}
 #home.exact-home .exact-poster{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:fill!important}
 body.on-home #app{padding-bottom:calc(var(--bc-nav-height) + env(safe-area-inset-bottom))!important}
