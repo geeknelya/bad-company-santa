@@ -122,9 +122,8 @@ export default {async fetch(req,env){
      completed:matches.n>0&&matches.n===participants.n,drawn:matches.n},200,origin);
   }
   // Returns ONLY this authenticated participant's assigned recipient details.
-  // Private ward details, only visible after the draw.
-  if(path==='/api/ward'&&req.method==='GET'){
- if(!await registered(env,id))return reply({error:'Register first'},403,origin);
+  if(path==='/api/chat'&&(req.method==='GET'||req.method==='POST')){
+   if(!await registered(env,id))return reply({error:'Register first'},403,origin);
    if(Date.now()<DRAW_AT)return reply({status:'pending',error:'Chat opens after the drawing'},409,origin);
    const payload=req.method==='POST'?await input(req):null;
    const withWhom=req.method==='POST'?payload?.with:new URL(req.url).searchParams.get('with');
@@ -157,10 +156,9 @@ export default {async fetch(req,env){
    if(!inserted.meta?.changes)return reply({error:'Please wait 5 seconds before another message'},429,origin);
    return reply({success:true},200,origin);
   }
-
-  // Private anonymous chat, authorized from a valid Telegram session.
-  if(path==='/api/chat'&&(req.method==='GET'||req.method==='POST')){
-   if(!await registered(env,id))return reply({error:'Register first'},403,origin);
+  // Returns ONLY this authenticated participant's assigned recipient details.
+  if(path==='/api/ward'&&req.method==='GET'){
+  if(!await registered(env,id))return reply({error:'Register first'},403,origin);
    if(Date.now()<DRAW_AT)return reply({status:'pending',scheduled_at:'2026-12-06T20:59:00Z'},200,origin);
    const row=await env.DB.prepare(`
      SELECT p.name,p.weplay_id,w.wish_text,a.wb,a.ozon,a.comment
