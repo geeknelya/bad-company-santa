@@ -123,7 +123,44 @@ export default {async fetch(req,env){
   }
   // Returns ONLY this authenticated participant's assigned recipient details.
   if(path==='/api/ward'&&req.method==='GET'){
+   // Private anonymous messaging. Exactly two permitted conversation views:
+  // 'ward': my assigned recipient. 'santa': the Santa assigned to me.
+  // Never send the other person's telegram_id or giver_id to the client.
+  if(path==='/api/chat'&&(req.method==='GET'||req.method==='POST')){
    if(!await registered(env,id))return reply({error:'Register first'},403,origin);
+   if(Date.now()<DRAW_AT)return reply({status:'pending',error:'Chat opens after the drawing'},409,origin);
+   const payload=req.method==='POST'?await input(req):null;
+   const withWhom=req.method==='POST'?payload?.with:new URL(req.url).searchParams.get('with');
+   if(withWhom!=='ward'&&withWhom!=='santa')return reply({error:'Invalid conversation'},400,origin);
+   // Channel owner is the giver. Every participant sees only their own two channels.
+   const where=withWhom==='ward'?'giver_id=?':'recipient_id=?';
+   const pairing=await env.DB.prepare('SELECT giver_id FROM draw_results WHERE '+where+' LIMIT 1').bind(id).first();
+   if(!pairing)return reply({status:'pending',error:'Draw not completed'},409,origin);
+   if(req.method==='GET'){
+    const rows=await env.DB.prepare(`
+      SELECT id, CASE WHEN sender_id=? THEN 1 ELSE 0 END AS mine,
+             body, created_at
+      FROM santa_messages WHERE giver_id=?
+      ORDER BY id DESC LIMIT 100`).bind(id,pairing.giver_id).all();
+    return reply({success:true,with:withWhom,
+      messages:(rows.results||[]).reverse().map(m=>({
+        id:m.id,mine:!!m.mine,body:m.body,created_at:m.created_at
+      }))},200,origin);
+   }
+   const message=str(payload?.body,1000);
+   if(!message)return reply({error:'Enter a message up to 1000 characters'},400,origin);
+   // Atomic per-sender minimum delay: 5 seconds to discourage flooding.
+   const inserted=await env.DB.prepare(`
+     INSERT INTO santa_messages(giver_id,sender_id,body)
+     SELECT ?,?,?
+     WHERE NOT EXISTS (
+       SELECT 1 FROM santa_messages
+       WHERE sender_id=? AND created_at > unixepoch()-5
+     )`).bind(pairing.giver_id,id,message,id).run();
+   if(!inserted.meta?.changes)return reply({error:'Please wait 5 seconds before another message'},429,origin);
+   return reply({success:true},200,origin);
+  }
+  if(!await registered(env,id))return reply({error:'Register first'},403,origin);
    if(Date.now()<DRAW_AT)return reply({status:'pending',scheduled_at:'2026-12-06T20:59:00Z'},200,origin);
    const row=await env.DB.prepare(`
      SELECT p.name,p.weplay_id,w.wish_text,a.wb,a.ozon,a.comment
