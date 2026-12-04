@@ -16,7 +16,7 @@ async function request(path,method='GET'){
   });
   const result=await response.json().catch(()=>({}));
   if(!response.ok){
-    if(response.status===403)throw Error('Нет прав администратора. Убедись, что в Cloudflare задан ADMIN_TELEGRAM_ID.');
+    if(response.status===403)throw Error('Нет прав администратора');
     if(response.status===401)throw Error('Авторизация Telegram истекла. Закрой и заново открой приложение.');
     throw Error(result.error||'Ошибка сервера');
   }
@@ -89,7 +89,7 @@ async function loadAdmin(){
     // Previously a 403 silently hid the panel, making the gesture look broken.
     if(e.message.startsWith('Нет прав администратора')){
       if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
-      text(error,'🔒 Доступ пока не настроен: проверь ADMIN_TELEGRAM_ID в Cloudflare. Он должен совпадать с Telegram ID твоего аккаунта.');
+      text(error,'🔒 Доступ к этому разделу ограничен.');
       return;
     }
     if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
