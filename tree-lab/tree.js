@@ -161,8 +161,11 @@ try{
     renderer.render(scene,camera);
   }
   frame();
-  // Load an actual textured spruce model. The older geometry remains as a
-  // visible fallback if a remote asset cannot be loaded on the device.
+  // Do not show the geometric placeholder while awaiting the real model.
+  tree.visible=false;
+  message.hidden=false;
+  message.textContent='Загрузка 3D-модели настоящей ели…';
+  status.textContent='Ожидаем текстурированную модель, не показываем прежнюю пиксельную ёлку';
   (async()=>{
     try{
       const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
@@ -171,25 +174,28 @@ try{
       const model=gltf.scene;
       const bounds=new THREE.Box3().setFromObject(model);
       const dims=bounds.getSize(new THREE.Vector3());
-      if(!(dims.y>0))throw new Error('Tree model has no measurable height');
-      const center=bounds.getCenter(new THREE.Vector3());
+      if(!(dims.y>0))throw new Error('3D model has no measurable height');
       const scale=6.55/dims.y;
+      const center=bounds.getCenter(new THREE.Vector3());
       model.scale.setScalar(scale);
       model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
       model.traverse(obj=>{
         if(!obj.isMesh)return;
-        obj.castShadow=false;
-        obj.receiveShadow=false;
-        const list=Array.isArray(obj.material)?obj.material:[obj.material];
-        for(const mat of list){if(mat){mat.side=THREE.DoubleSide;mat.needsUpdate=true}}
+        for(const mat of (Array.isArray(obj.material)?obj.material:[obj.material])){
+          if(mat){mat.side=THREE.DoubleSide;mat.needsUpdate=true;}
+        }
       });
       tree.children.slice().forEach(child=>{if(child!==starGroup)tree.remove(child)});
       tree.add(model);
-      starGroup.position.y=6.85;
-      status.textContent='Реалистичная ель загружена • вращай пальцем • без игрушек';
-    }catch(e){
-      console.warn('Textured tree unavailable, using procedural fallback',e);
-      status.textContent='Текстурированная модель не загрузилась; показан упрощённый запасной вариант';
+      tree.visible=true;
+      message.hidden=true;
+      status.textContent='Текстурированная 3D-модель загружена • вращение пальцем';
+    }catch(error){
+      tree.visible=false;
+      console.warn('Real 3D tree unavailable:',error);
+      message.hidden=false;
+      message.textContent='Реалистичная 3D-модель не загрузилась. Старую искусственную ёлку больше не показываем.';
+      status.textContent='Нужна проверенная локальная модель ели с текстурами';
     }
   })();
 
