@@ -7,7 +7,7 @@ const status=document.getElementById('status');
 let renderer,scene,camera,tree,starGroup,clock,newW=0,newH=0;
 try{
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:'high-performance'});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
   renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure=1.35;
@@ -19,9 +19,9 @@ try{
   camera.position.set(0,4.0,16.9);
   camera.lookAt(0,3.8,0);
   scene.add(new THREE.HemisphereLight(0xdbdcff,0x182318,2.1));
-  const key=new THREE.DirectionalLight(0xffe6bf,3.3);
+  const key=new THREE.DirectionalLight(0xffe6bf,2.8);
   key.position.set(-5,9,7);scene.add(key);
-  const rim=new THREE.DirectionalLight(0xa15ef9,2.6);
+  const rim=new THREE.DirectionalLight(0xa15ef9,1.55);
   rim.position.set(6,7,-4);scene.add(rim);
   const fill=new THREE.PointLight(0xa073ff,120,18);
   fill.position.set(-4,3.5,4);scene.add(fill);
@@ -35,9 +35,9 @@ try{
   trunk.position.y=3.25;tree.add(trunk);
 
   // Branches are woody radial limbs carrying many volumetric needle clusters.
-  const tiers=24;
+  const tiers=31;
   let branchCount=0;
-  for(let level=0;level<tiers;level++)branchCount+=Math.floor(10+(1-level/tiers)*4);
+  for(let level=0;level<tiers;level++)branchCount+=Math.floor(13+(1-level/tiers)*5);
   const branchGeo=new THREE.CylinderGeometry(.015,.07,1,5,1);
   const limbs=new THREE.InstancedMesh(branchGeo,bark,branchCount);
   limbs.instanceMatrix.setUsage(THREE.StaticDrawUsage);
@@ -47,13 +47,13 @@ try{
   const up=new THREE.Vector3(0,1,0),quat=new THREE.Quaternion(),tmp=new THREE.Object3D();
   for(let level=0;level<tiers;level++){
     const t=level/(tiers-1),y=0.46+t*5.96;
-    const spread=2.5*Math.pow(1-t,1.04)+.09;
+    const spread=2.64*Math.pow(1-t,0.91)+.12;
     const count=Math.floor(10+(1-t)*4);
     for(let k=0;k<count;k++){
-      const a=2*Math.PI*k/count+level*1.1+(random()-.5)*.11;
-      const length=spread*(.79+.18*random());
+      const a=2*Math.PI*k/count+level*1.32+(random()-.5)*.19;
+      const length=spread*(.83+.23*random());
       const dx=Math.cos(a),dz=Math.sin(a);
-      const sy=y, ey=y-.20*(1-t)-.09;
+      const sy=y+(random()-.5)*.08, ey=y-.19*(1-t)-.10;
       const from=new THREE.Vector3(dx*.07,sy,dz*.07);
       const to=new THREE.Vector3(dx*length,ey,dz*length);
       const delta=to.clone().sub(from);
@@ -63,44 +63,44 @@ try{
       limbs.setMatrixAt(index++,tmp.matrix);
       // Needles fan out along every branch. Their 3D form makes the tree readable
       // from any angle, rather than a flat triangle or rotating photo.
-      const segments=7;
+      const segments=9;
       for(let j=1;j<=segments;j++){
         const u=j/(segments+1);
         const midX=dx*length*u,midZ=dz*length*u;
         const midY=sy+(ey-sy)*u;
-        const fanRadius=(.21+.18*(1-t))*(1-u*.35);
-        for(let l=0;l<12;l++){
-          const side=(l/12-.5)*2;
-          const ang=a+side*1.15;
-          const offset=fanRadius*(.24+random()*.84);
-          const px=midX+Math.cos(ang+Math.PI/2)*side*offset+(random()-.5)*.08;
-          const pz=midZ+Math.sin(ang+Math.PI/2)*side*offset+(random()-.5)*.08;
-          const py=midY+(random()-.5)*.19;
-          const height=.20+random()*.34+(1-t)*.06;
-          const width=.047+random()*.055+(1-t)*.012;
+        const fanRadius=(.29+.19*(1-t))*(.90-u*.20);
+        for(let l=0;l<15;l++){
+          const side=(l/14-.5)*2;
+          const ang=a+side*1.24;
+          const offset=fanRadius*(.25+random()*1.05);
+          const px=midX+Math.cos(a+Math.PI/2)*side*offset+(random()-.5)*.12;
+          const pz=midZ+Math.sin(a+Math.PI/2)*side*offset+(random()-.5)*.12;
+          const py=midY+(random()-.5)*.25+Math.sin(l*1.3)*.055;
+          const height=.28+random()*.31+(1-t)*.09;
+          const width=.083+random()*.075+(1-t)*.017;
           needles.push({px,py,pz,height,width,ang:a+(random()-.5)*1.4,color:random()});
         }
       }
       // Fine branch-tip sprays keep the outline irregular.
-      for(let m=0;m<8;m++){
+      for(let m=0;m<14;m++){
         const r=.83+random()*.19;
-        needles.push({px:dx*length*r+(random()-.5)*.22,py:sy+(ey-sy)*r+(random()-.5)*.2,pz:dz*length*r+(random()-.5)*.22,height:.23+random()*.3,width:.055+random()*.055,ang:a+(random()-.5),color:random()});
+        needles.push({px:dx*length*r+(random()-.5)*.22,py:sy+(ey-sy)*r+(random()-.5)*.2,pz:dz*length*r+(random()-.5)*.22,height:.29+random()*.31,width:.085+random()*.073,ang:a+(random()-.5),color:random()});
       }
     }
   }
   limbs.instanceMatrix.needsUpdate=true;
-  const coneGeo=new THREE.ConeGeometry(1,1,5,1);
+  const coneGeo=new THREE.ConeGeometry(1,1,6,1);
   const foliage=new THREE.InstancedMesh(coneGeo,green,needles.length);
   foliage.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-  const palette=[new THREE.Color('#0b392c'),new THREE.Color('#15553a'),new THREE.Color('#1b6240'),new THREE.Color('#25734b'),new THREE.Color('#316c4b')];
+  const palette=[new THREE.Color('#0c382a'),new THREE.Color('#15543a'),new THREE.Color('#216a48'),new THREE.Color('#2c7651'),new THREE.Color('#356e50'),new THREE.Color('#1b5f43')];
   const tilt=new THREE.Euler(),rot=new THREE.Quaternion(),col=new THREE.Color();
   needles.forEach((v,i)=>{
     tmp.position.set(v.px,v.py,v.pz);
-    tilt.set(.15+(v.color-.5)*.8,v.ang,.30+(v.color-.5)*.65,'YXZ');
+    tilt.set(.24+(v.color-.5)*.38,v.ang,.43+(v.color-.5)*.55,'YXZ');
     rot.setFromEuler(tilt);tmp.quaternion.copy(rot);
     tmp.scale.set(v.width,v.height,v.width);tmp.updateMatrix();
     foliage.setMatrixAt(i,tmp.matrix);
-    col.copy(palette[Math.floor(v.color*palette.length)]).multiplyScalar(.83+v.color*.38);
+    col.copy(palette[Math.min(palette.length-1,Math.floor(v.color*palette.length))]).multiplyScalar(.88+v.color*.26);
     foliage.setColorAt(i,col);
   });
   foliage.instanceMatrix.needsUpdate=true;
@@ -154,6 +154,9 @@ try{
     const elapsed=clock.getElapsedTime();
     currentRotation+=(targetRotation-currentRotation)*.085;
     tree.rotation.y=currentRotation;
+    // Barely perceptible natural sway, not a continuous carousel spin.
+    tree.rotation.z=Math.sin(elapsed*.53)*.007+Math.sin(elapsed*.27+.6)*.004;
+    tree.rotation.x=Math.sin(elapsed*.39+.7)*.004;
     starGroup.rotation.y=Math.sin(elapsed*.6)*.14;starGroup.position.y=6.9+Math.sin(elapsed*1.1)*.025;
     renderer.render(scene,camera);
   }
