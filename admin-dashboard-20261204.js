@@ -121,55 +121,5 @@ window.go=function(id){
 };
 const refresh=$('bc-admin-refresh');
 if(refresh)refresh.addEventListener('click',()=>{if(unlocked)void loadAdmin();});
-const activation=$('bc-welcome-activate');
-if(activation)activation.addEventListener('click',async ()=>{
- if(!unlocked)return;
- activation.disabled=true;
- const status=$('bc-welcome-status');
- text(status,'⏳ Подключаем приветствие…');
- try{
-  const result=await request('/api/admin/activate-welcome','POST');
-  if(result.success)text(status,'✅ Готово! Отправь /start боту в Telegram, чтобы проверить приветствие.');
-  else text(status,'⚠️ Сервер не подтвердил активацию.');
- }catch(error){
-  if(String(error.message).includes('Another webhook'))
-   text(status,'⚠️ У бота уже работает другой webhook. Мы не стали заменять его. Напиши мне — проверим, как добавить приветствие без нарушения текущей работы.');
-  else text(status,'⚠️ '+(error.message||'Ошибка подключения'));
- }finally{activation.disabled=false}
-});
-const dryRun=$('bc-draw-preview');
-if(dryRun)dryRun.addEventListener('click',async ()=>{
- if(!unlocked)return;
- dryRun.disabled=true;
- const status=$('bc-draw-preview-status'),list=$('bc-draw-preview-pairs');
- if(list)list.replaceChildren();
- text(status,'🎲 Формируем случайные тестовые пары…');
- try{
-  const result=await request('/api/admin/draw-preview');
-  if(!unlocked)return;
-  if(!result.ready){
-   text(status,'⚠️ '+(result.reason||'Не удалось проверить распределение')+
-      '. Участников: '+result.participants+'.');
-   return;
-  }
-  const checks=result.checks||{};
-  if(!checks.everyone_gives_once||!checks.everyone_receives_once||!checks.no_self)
-   throw Error('Проверка уникальности пар не пройдена.');
-  text(status,'✅ Пробная жеребьёвка прошла успешно: '+result.participants+
-    ' участников, никто не получил себя. Пары не сохранены. Настоящих назначений: '+result.actual_drawn+'.');
-  if(!list)return;
-  for(const [index,pair] of (result.pairs||[]).entries()){
-   const card=document.createElement('div');
-   card.style.cssText='padding:12px;margin:9px 0;border-radius:12px;background:rgba(78,29,100,.46);border:1px solid #a354c7';
-   const label=document.createElement('strong');
-   label.textContent=(index+1)+'. '+(pair.giver_name||'Участник')+' → '+(pair.recipient_name||'Участник');
-   const note=document.createElement('p');
-   note.className='note';note.style.margin='5px 0 0';
-   note.textContent='WePlay: '+(pair.giver_weplay||'—')+' → '+(pair.recipient_weplay||'—');
-   card.append(label,note);list.append(card);
-  }
- }catch(e){if(unlocked)text(status,'⚠️ '+(e.message||'Ошибка пробной жеребьёвки'))}
- finally{dryRun.disabled=false}
-});
 
 })();
