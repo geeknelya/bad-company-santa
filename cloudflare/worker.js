@@ -84,7 +84,11 @@ export default {async fetch(req,env){
    return reply({success:true,name,weplay_id:weplay},200,origin);
   }
   if(path==='/api/players'&&req.method==='GET'){
-   // Only authenticated participants can inspect general draw status.
+   if(!await registered(env,id))return reply({error:'Register first'},403,origin);
+   const rows=await env.DB.prepare('SELECT name,weplay_id FROM participants ORDER BY created_at ASC LIMIT 500').all();
+   const n=await env.DB.prepare('SELECT COUNT(*) AS n FROM participants').first();
+   return reply({players:rows.results||[],total:n?.n||0},200,origin);
+  }
   if(path==='/api/draw-status'&&req.method==='GET'){
    if(!await registered(env,id))return reply({error:'Register first'},403,origin);
    const participants=await env.DB.prepare('SELECT COUNT(*) AS n FROM participants').first();
@@ -107,10 +111,6 @@ export default {async fetch(req,env){
    return reply({status:'assigned',recipient:row},200,origin);
   }
   if(!await registered(env,id))return reply({error:'Register first'},403,origin);
-   const rows=await env.DB.prepare('SELECT name,weplay_id FROM participants ORDER BY created_at ASC LIMIT 500').all();
-   const n=await env.DB.prepare('SELECT COUNT(*) AS n FROM participants').first();
-   return reply({players:rows.results||[],total:n?.n||0},200,origin);
-  }
   if(!await registered(env,id))return reply({error:'Register first'},403,origin);
   if(path==='/api/addresses'){
    if(req.method==='GET'){
