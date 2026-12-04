@@ -6,10 +6,11 @@ const $=id=>document.getElementById(id);
 function text(el,msg){if(el)el.textContent=msg;}
 const auth=()=>window.Telegram?.WebApp?.initData||'';
 let loading=false;
-async function request(path){
+async function request(path,method='GET'){
   const initData=auth();
   if(!initData)throw Error('Открой Mini App через Telegram-бота.');
   const response=await fetch(API+path,{
+    method,
     headers:{Authorization:'tma '+initData},
     cache:'no-store'
   });
@@ -120,4 +121,20 @@ window.go=function(id){
 };
 const refresh=$('bc-admin-refresh');
 if(refresh)refresh.addEventListener('click',()=>{if(unlocked)void loadAdmin();});
+const activation=$('bc-welcome-activate');
+if(activation)activation.addEventListener('click',async ()=>{
+ if(!unlocked)return;
+ activation.disabled=true;
+ const status=$('bc-welcome-status');
+ text(status,'⏳ Подключаем приветствие…');
+ try{
+  const result=await request('/api/admin/activate-welcome','POST');
+  if(result.success)text(status,'✅ Готово! Отправь /start боту в Telegram, чтобы проверить приветствие.');
+  else text(status,'⚠️ Сервер не подтвердил активацию.');
+ }catch(error){
+  if(String(error.message).includes('Another webhook'))
+   text(status,'⚠️ У бота уже работает другой webhook. Мы не стали заменять его. Напиши мне — проверим, как добавить приветствие без нарушения текущей работы.');
+  else text(status,'⚠️ '+(error.message||'Ошибка подключения'));
+ }finally{activation.disabled=false}
+});
 })();

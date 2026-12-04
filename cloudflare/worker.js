@@ -29,6 +29,46 @@ async function drawOnce(env) {
   return {status:'drawn',count:after.n};
 }
 
+const WELCOME_START_MESSAGE="😅 Добро пожаловать в «Тайного Санту» BAD COMPANY! 😅\n\nЧтобы принять участие в игре, открой мини-приложение в левом нижнем углу\n\nПосле открытия приложения нажми кнопку «Участвовать в игре» и выполни несколько простых шагов:\n\n1. Укажи своё имя и WePlay ID\n2. Добавь адреса доставки в разделе «Мои адреса»\n3. Расскажи, какой подарок ты хотел бы получить, в разделе «Мои пожелания»\n\n🎄 6 декабря 2026 года в 23:59 по МСК состоится жеребьёвка!\n\nПосле жеребьёвки в разделе «Мой подопечный» ты узнаешь, кому будешь дарить подарок\n\nВ разделе «Анонимные сообщения» ты сможешь связаться со своим подопечным, уточнить его пожелания, размеры одежды, обуви и другие необходимые детали, не раскрывая свою личность\n\n🎁 Не забывай, что главное - не стоимость подарка, а внимание, забота и праздничное настроение!\n\nЖелаем удачи, приятных сюрпризов и волшебного настроения!\n\nС наступающим Новым годом! 💜";
+
+async function telegramWelcomeSecret(botToken){
+ const hash=await crypto.subtle.digest('SHA-256',enc.encode('bad-company-webhook-v1:'+botToken));
+ return [...new Uint8Array(hash)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function tgCall(token,method,payload){
+ const response=await fetch('https://api.telegram.org/bot'+token+'/'+method,{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify(payload)
+ });
+ const data=await response.json().catch(()=>({ok:false,description:'Telegram did not return JSON'}));
+ if(!response.ok||data.ok!==true)throw Error('Telegram '+method+' failed: '+(data.description||'unknown'));
+ return data.result;
+}
+async function handleTelegramWebhook(req,env){
+ if(req.method!=='POST'||!env.BOT_TOKEN)return new Response('Not found',{status:404});
+ const supplied=req.headers.get('X-Telegram-Bot-Api-Secret-Token')||'';
+ const expected=await telegramWelcomeSecret(env.BOT_TOKEN);
+ if(supplied.length!==expected.length)return new Response('Forbidden',{status:403});
+ let bad=0;
+ for(let i=0;i<expected.length;i++)bad|=supplied.charCodeAt(i)^expected.charCodeAt(i);
+ if(bad!==0)return new Response('Forbidden',{status:403});
+ const update=await req.json().catch(()=>null);
+ const msg=update?.message;
+ if(!msg||msg.chat?.type!=='private'||typeof msg.text!=='string')return new Response('OK');
+ if(!/^\/start(?:@BadCompSanta_bot)?(?:\s|$)/i.test(msg.text))return new Response('OK');
+ const chatId=msg.chat.id;
+ if(!Number.isSafeInteger(chatId))return new Response('OK');
+ try{
+  await tgCall(env.BOT_TOKEN,'sendMessage',{
+   chat_id:chatId,text:WELCOME_START_MESSAGE,disable_web_page_preview:true
+  });
+  return new Response('OK');
+ }catch(e){
+  console.error('Welcome send failed:',e.message);
+  return new Response('Retry',{status:503});
+ }
+}
+
 function reply(obj,status=200,origin=''){
  const h={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'};
  if(origin===ORIGIN)Object.assign(h,{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'GET, POST, OPTIONS',Vary:'Origin'});
@@ -60,6 +100,7 @@ async function registered(env,id){return !!(await env.DB.prepare('SELECT telegra
 export default {async fetch(req,env){
  const path=new URL(req.url).pathname,origin=req.headers.get('Origin')||'';
  if(req.method==='OPTIONS')return origin===ORIGIN?new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Vary':'Origin'}}):new Response(null,{status:403});
+ if(path==='/telegram/webhook')return handleTelegramWebhook(req,env);
  if(path==='/health')return reply({server:'online'},200,origin);
  if(path==='/health/db'){
    try{const row=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='participants'").first();return reply({server:'online',database:row?'connected':'table_missing'},200,origin)}
@@ -90,6 +131,27 @@ export default {async fetch(req,env){
    return reply({players:rows.results||[],total:n?.n||0},200,origin);
   }
   // Only the Telegram ID configured in the Worker secret can access admin data.
+  // Organizer-only activation never exposes BOT_TOKEN to clients.
+  if(path==='/api/admin/activate-welcome'&&req.method==='POST'){
+   const authorized=!!env.ADMIN_TELEGRAM_ID&&String(id)===String(env.ADMIN_TELEGRAM_ID).trim();
+   if(!authorized)return reply({error:'Forbidden'},403,origin);
+   if(!env.BOT_TOKEN)return reply({error:'BOT_TOKEN is not configured'},503,origin);
+   const info=await tgCall(env.BOT_TOKEN,'getMe',{});
+   if(String(info.username||'').toLowerCase()!=='badcompsanta_bot')
+     return reply({error:'The configured BOT_TOKEN belongs to a different bot'},409,origin);
+   const active=await tgCall(env.BOT_TOKEN,'getWebhookInfo',{});
+   const expectedURL='https://bad-company-santa-api.gudkovm393.workers.dev/telegram/webhook';
+   if(active.url&&active.url!==expectedURL){
+    return reply({error:'Another webhook is already configured. Activation stopped to avoid replacing an existing bot handler.'},409,origin);
+   }
+   await tgCall(env.BOT_TOKEN,'setWebhook',{
+    url:expectedURL,
+    secret_token:await telegramWelcomeSecret(env.BOT_TOKEN),
+    allowed_updates:['message'],
+    drop_pending_updates:false
+   });
+   return reply({success:true,webhook:'activated'},200,origin);
+  }
   if(path==='/api/admin/status'&&req.method==='GET'){
    const authorized=!!env.ADMIN_TELEGRAM_ID&&String(id)===String(env.ADMIN_TELEGRAM_ID).trim();
    if(!authorized)return reply({error:'Forbidden'},403,origin);
