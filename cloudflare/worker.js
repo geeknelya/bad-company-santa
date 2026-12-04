@@ -152,6 +152,32 @@ export default {async fetch(req,env){
    });
    return reply({success:true,webhook:'activated'},200,origin);
   }
+  // Organizer-only simulated draw. SELECT-only; no changes to any D1 table.
+  if(path==='/api/admin/draw-preview'&&req.method==='GET'){
+   const authorized=!!env.ADMIN_TELEGRAM_ID&&String(id)===String(env.ADMIN_TELEGRAM_ID).trim();
+   if(!authorized)return reply({error:'Forbidden'},403,origin);
+   const participants=await env.DB.prepare('SELECT COUNT(*) AS n FROM participants').first();
+   const existing=await env.DB.prepare('SELECT COUNT(*) AS n FROM draw_results').first();
+   const total=Number(participants?.n||0),actualDrawn=Number(existing?.n||0);
+   if(total<2)return reply({dry_run:true,ready:false,participants:total,actual_drawn:actualDrawn,
+     reason:'Нужно минимум два зарегистрированных участника',pairs:[],stored:false},200,origin);
+   const rows=await env.DB.prepare("WITH shuffled AS MATERIALIZED (\n SELECT telegram_id,name,weplay_id,ROW_NUMBER() OVER (ORDER BY random()) AS rn\n FROM participants\n), headcount AS (SELECT COUNT(*) AS n FROM shuffled)\nSELECT giver.telegram_id AS giver_id,giver.name AS giver_name,giver.weplay_id AS giver_weplay,\n recipient.telegram_id AS recipient_id,recipient.name AS recipient_name,recipient.weplay_id AS recipient_weplay\nFROM shuffled giver JOIN shuffled recipient ON recipient.rn =\n CASE WHEN giver.rn=(SELECT n FROM headcount) THEN 1 ELSE giver.rn+1 END\nWHERE (SELECT n FROM headcount)>=2 ORDER BY giver.rn").all();
+   const pairs=rows.results||[];
+   const uniqueGivers=new Set(pairs.map(p=>String(p.giver_id)));
+   const uniqueRecipients=new Set(pairs.map(p=>String(p.recipient_id)));
+   const noSelf=pairs.every(p=>String(p.giver_id)!==String(p.recipient_id));
+   const valid=pairs.length===total&&uniqueGivers.size===total
+     &&uniqueRecipients.size===total&&noSelf;
+   return reply({dry_run:true,ready:valid,participants:total,
+     actual_drawn:actualDrawn,stored:false,
+     checks:{everyone_gives_once:uniqueGivers.size===total,
+       everyone_receives_once:uniqueRecipients.size===total,no_self:noSelf},
+     pairs:pairs.map(p=>({
+       giver_name:p.giver_name,giver_weplay:p.giver_weplay,
+       recipient_name:p.recipient_name,recipient_weplay:p.recipient_weplay
+     }))
+   },200,origin);
+  }
   if(path==='/api/admin/status'&&req.method==='GET'){
    const authorized=!!env.ADMIN_TELEGRAM_ID&&String(id)===String(env.ADMIN_TELEGRAM_ID).trim();
    if(!authorized)return reply({error:'Forbidden'},403,origin);
