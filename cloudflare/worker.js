@@ -1,5 +1,34 @@
 // BAD COMPANY | Cloudflare Worker. Requires DB D1 binding and BOT_TOKEN secret.
 const ORIGIN='https://geeknelya.github.io', enc=new TextEncoder();
+const DRAW_AT = Date.parse('2026-12-06T20:59:00Z'); // 06 Dec 2026 23:59 Moscow
+const DRAW_END = Date.parse('2026-12-07T20:59:00Z');
+// Single atomic SQLite statement: randomized cyclic permutation gives each
+// participating user exactly one DIFFERENT recipient. Re-execution is inert.
+const DRAW_SQL = `
+WITH shuffled AS MATERIALIZED (
+  SELECT telegram_id, ROW_NUMBER() OVER (ORDER BY random()) AS rn
+  FROM participants
+),
+headcount AS (SELECT COUNT(*) AS n FROM shuffled)
+INSERT INTO draw_results (giver_id, recipient_id)
+SELECT giver.telegram_id, recipient.telegram_id
+FROM shuffled giver
+JOIN shuffled recipient ON recipient.rn =
+  CASE WHEN giver.rn=(SELECT n FROM headcount) THEN 1 ELSE giver.rn+1 END
+WHERE (SELECT n FROM headcount)>=2
+AND NOT EXISTS (SELECT 1 FROM draw_results)
+`;
+async function drawOnce(env) {
+  const before=await env.DB.prepare('SELECT COUNT(*) AS n FROM draw_results').first();
+  if (before.n) return {status:'already_drawn', count:before.n};
+  const participants=await env.DB.prepare('SELECT COUNT(*) AS n FROM participants').first();
+  if (participants.n<2) return {status:'not_enough_participants',count:participants.n};
+  await env.DB.prepare(DRAW_SQL).run();
+  const after=await env.DB.prepare('SELECT COUNT(*) AS n FROM draw_results').first();
+  if (after.n!==participants.n) throw Error('Draw size mismatch: verify database state');
+  return {status:'drawn',count:after.n};
+}
+
 function reply(obj,status=200,origin=''){
  const h={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'};
  if(origin===ORIGIN)Object.assign(h,{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'GET, POST, OPTIONS',Vary:'Origin'});
@@ -47,6 +76,8 @@ export default {async fetch(req,env){
    return reply({telegram_id:id,registered:!!profile,telegram_name:user.first_name||'',profile},200,origin);
   }
   if(path==='/api/register'&&req.method==='POST'){
+   // Prevent participants joining after deadline; keep edits for existing members.
+   if(Date.now()>=DRAW_AT && !await registered(env,id))return reply({error:'Registration closed for this draw'},409,origin);
    const v=await input(req),name=str(v?.name,80),weplay=str(v?.weplay_id,100);
    if(!name||!weplay)return reply({error:'Invalid name or WePlay ID'},400,origin);
    await env.DB.prepare('INSERT INTO participants(telegram_id,name,weplay_id) VALUES(?,?,?) ON CONFLICT(telegram_id) DO UPDATE SET name=excluded.name,weplay_id=excluded.weplay_id,updated_at=CURRENT_TIMESTAMP').bind(id,name,weplay).run();
@@ -58,6 +89,53 @@ export default {async fetch(req,env){
    const n=await env.DB.prepare('SELECT COUNT(*) AS n FROM participants').first();
    return reply({players:rows.results||[],total:n?.n||0},200,origin);
   }
+  // Only the Telegram ID configured in the Worker secret can access admin data.
+  if(path==='/api/admin/status'&&req.method==='GET'){
+   const authorized=!!env.ADMIN_TELEGRAM_ID&&String(id)===String(env.ADMIN_TELEGRAM_ID).trim();
+   if(!authorized)return reply({error:'Forbidden'},403,origin);
+   const participants=await env.DB.prepare('SELECT COUNT(*) AS n FROM participants').first();
+   const matches=await env.DB.prepare('SELECT COUNT(*) AS n FROM draw_results').first();
+   return reply({admin:true,participants:participants?.n||0,
+     drawn:matches?.n||0,scheduled_at:'2026-12-06T20:59:00Z'},200,origin);
+  }
+  if(path==='/api/admin/participants'&&req.method==='GET'){
+   const authorized=!!env.ADMIN_TELEGRAM_ID&&String(id)===String(env.ADMIN_TELEGRAM_ID).trim();
+   if(!authorized)return reply({error:'Forbidden'},403,origin);
+   const rows=await env.DB.prepare(`
+      SELECT p.telegram_id,p.name,p.weplay_id,p.created_at,
+        a.wb,a.ozon,a.comment,w.wish_text,
+        recipient.name AS recipient_name,recipient.weplay_id AS recipient_weplay_id
+      FROM participants p
+      LEFT JOIN addresses a ON a.telegram_id=p.telegram_id
+      LEFT JOIN wishes w ON w.telegram_id=p.telegram_id
+      LEFT JOIN draw_results d ON d.giver_id=p.telegram_id
+      LEFT JOIN participants recipient ON recipient.telegram_id=d.recipient_id
+      ORDER BY p.created_at ASC,p.telegram_id ASC
+      LIMIT 500`).all();
+   return reply({participants:rows.results||[]},200,origin);
+  }
+  if(path==='/api/draw-status'&&req.method==='GET'){
+   if(!await registered(env,id))return reply({error:'Register first'},403,origin);
+   const participants=await env.DB.prepare('SELECT COUNT(*) AS n FROM participants').first();
+   const matches=await env.DB.prepare('SELECT COUNT(*) AS n FROM draw_results').first();
+   return reply({scheduled_at:'2026-12-06T20:59:00Z',participants:participants.n,
+     completed:matches.n>0&&matches.n===participants.n,drawn:matches.n},200,origin);
+  }
+  // Returns ONLY this authenticated participant's assigned recipient details.
+  if(path==='/api/ward'&&req.method==='GET'){
+   if(!await registered(env,id))return reply({error:'Register first'},403,origin);
+   if(Date.now()<DRAW_AT)return reply({status:'pending',scheduled_at:'2026-12-06T20:59:00Z'},200,origin);
+   const row=await env.DB.prepare(`
+     SELECT p.name,p.weplay_id,w.wish_text,a.wb,a.ozon,a.comment
+     FROM draw_results d
+     JOIN participants p ON p.telegram_id=d.recipient_id
+     LEFT JOIN wishes w ON w.telegram_id=p.telegram_id
+     LEFT JOIN addresses a ON a.telegram_id=p.telegram_id
+     WHERE d.giver_id=?`).bind(id).first();
+   if(!row)return reply({status:'pending',reason:'Draw not completed'},200,origin);
+   return reply({status:'assigned',recipient:row},200,origin);
+  }
+  if(!await registered(env,id))return reply({error:'Register first'},403,origin);
   if(!await registered(env,id))return reply({error:'Register first'},403,origin);
   if(path==='/api/addresses'){
    if(req.method==='GET'){
@@ -85,4 +163,12 @@ export default {async fetch(req,env){
   }
   return reply({error:'Endpoint not found'},404,origin);
  }catch(e){if(e instanceof SyntaxError)return reply({error:'Invalid JSON'},400,origin);if(e.message==='TOO_LARGE')return reply({error:'Too large'},413,origin);console.error('API error:',e.message);return reply({error:'Server error'},500,origin)}
-}};
+ },
+ async scheduled(controller,env,ctx){
+   // Cloudflare Cron uses UTC; guard the exact 2026 event and ignore future years.
+   const now=Date.now();
+   if(now<DRAW_AT||now>=DRAW_END){console.log('Draw outside allowed window');return}
+   const result=await drawOnce(env);
+   console.log('BAD COMPANY draw:',result.status,'count:',result.count);
+ }
+};
