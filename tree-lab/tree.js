@@ -1,4 +1,4 @@
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+import * as THREE from 'three';
 
 // BAD COMPANY — isolated 3D tree study (no localStorage, no Telegram credentials)
 const box=document.getElementById('scene');
@@ -161,6 +161,38 @@ try{
     renderer.render(scene,camera);
   }
   frame();
+  // Load an actual textured spruce model. The older geometry remains as a
+  // visible fallback if a remote asset cannot be loaded on the device.
+  (async()=>{
+    try{
+      const {GLTFLoader}=await import('three/addons/loaders/GLTFLoader.js');
+      const loader=new GLTFLoader();
+      const gltf=await loader.loadAsync('https://tevy.dev/models/norway-spruce/v1/lod0.glb');
+      const model=gltf.scene;
+      const bounds=new THREE.Box3().setFromObject(model);
+      const dims=bounds.getSize(new THREE.Vector3());
+      if(!(dims.y>0))throw new Error('Tree model has no measurable height');
+      const center=bounds.getCenter(new THREE.Vector3());
+      const scale=6.55/dims.y;
+      model.scale.setScalar(scale);
+      model.position.set(-center.x*scale,-bounds.min.y*scale,-center.z*scale);
+      model.traverse(obj=>{
+        if(!obj.isMesh)return;
+        obj.castShadow=false;
+        obj.receiveShadow=false;
+        const list=Array.isArray(obj.material)?obj.material:[obj.material];
+        for(const mat of list){if(mat){mat.side=THREE.DoubleSide;mat.needsUpdate=true}}
+      });
+      tree.children.slice().forEach(child=>{if(child!==starGroup)tree.remove(child)});
+      tree.add(model);
+      starGroup.position.y=6.85;
+      status.textContent='Реалистичная ель загружена • вращай пальцем • без игрушек';
+    }catch(e){
+      console.warn('Textured tree unavailable, using procedural fallback',e);
+      status.textContent='Текстурированная модель не загрузилась; показан упрощённый запасной вариант';
+    }
+  })();
+
   // CSS particles are intentionally independent of WebGL camera.
   const overlay=box.querySelector('.snow-overlay');
   for(let i=0;i<60;i++){let p=document.createElement('i');p.style.setProperty('--x',((i*37.27)%100)+'%');p.style.setProperty('--r',(1+(i%4)*.65)+'px');p.style.setProperty('--t',(7+i%12)+'s');p.style.setProperty('--d',(-i*.47)+'s');p.style.setProperty('--o',(.35+(i%5)*.1));overlay.append(p)}
