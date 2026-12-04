@@ -172,6 +172,70 @@
     goBeforePhase2(id);
     if(id==='addresses'||id==='wishes')loadSection(id);
   };
+  // Phase 3 — private recipient view. Never query another user's record by ID.
+  let wardLoading=false;
+  async function loadWard(){
+    const panel=document.querySelector('#ward .panel');
+    if(!panel || wardLoading)return;
+    wardLoading=true;
+    const showMessage=message=>{
+      panel.replaceChildren();
+      const p=document.createElement('p');
+      p.className='center';
+      p.textContent=message;
+      panel.append(p);
+    };
+    showMessage('🎁 Проверяем жеребьёвку…');
+    try{
+      const data=await authorizedRequest('/api/ward');
+      if(data.status==='pending'){
+        showMessage(data.reason==='Draw not completed'
+          ? '🎲 Жеребьёвка пока не завершена. Подопечный появится после распределения участников.'
+          : '🔒 Подопечный станет доступен 6 декабря 2026 года в 23:59 по Москве.');
+        return;
+      }
+      if(data.status!=='assigned'||!data.recipient){
+        showMessage('Подопечный пока не назначен. Попробуй обновить страницу позже.');
+        return;
+      }
+      const person=data.recipient;
+      panel.replaceChildren();
+      const title=document.createElement('h3');
+      title.textContent='🎁 Твой подопечный: '+(person.name||'Участник');
+      panel.append(title);
+      const fields=[
+        ['WePlay ID',person.weplay_id],
+        ['Пожелания',person.wish_text],
+        ['Wildberries',person.wb],
+        ['Ozon',person.ozon],
+        ['Комментарий к доставке',person.comment]
+      ];
+      for(const [label,value] of fields){
+        const heading=document.createElement('p');
+        heading.style.margin='15px 0 4px';
+        const strong=document.createElement('strong');
+        strong.textContent=label;
+        heading.append(strong);
+        const info=document.createElement('p');
+        info.style.whiteSpace='pre-wrap';
+        info.style.overflowWrap='anywhere';
+        info.textContent=value||'Не указано';
+        panel.append(heading,info);
+      }
+      const note=document.createElement('p');
+      note.className='note';
+      note.textContent='Эти данные предназначены только тебе для подготовки подарка. Не пересылай их другим участникам.';
+      panel.append(note);
+    }catch(error){
+      showMessage('⚠️ '+(error.message||'Не удалось получить подопечного'));
+    }finally{wardLoading=false}
+  }
+  const goBeforeWard=window.go;
+  window.go=function(id){
+    goBeforeWard(id);
+    if(id==='ward')void loadWard();
+  };
+
   // Clarify that photo selection is still device-only until R2 is connected.
   const photoNote=document.querySelector('#wishes .note');
   if(photoNote)photoNote.textContent='Фотографии пока не загружаются на сервер. Текст пожелания уже сохраняется в общей базе.';
