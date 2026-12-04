@@ -31,22 +31,27 @@ function item(label,value){
   p.append(strong,document.createTextNode(value||'Не указано'));
   return p;
 }
+let unlocked=false;
+function hideAdmin(){
+  unlocked=false;
+  const panel=$('bc-admin-dashboard');
+  if(panel){panel.hidden=true;panel.style.display='none';}
+}
 async function loadAdmin(){
-  if(loading)return;
+  if(loading||!unlocked)return;
   loading=true;
-  const info=$('bc-admin-own-id'),error=$('bc-admin-msg'),dashboard=$('bc-admin-dashboard'),list=$('bc-admin-list');
-  if(dashboard)dashboard.hidden=true;
-  text(error,'Проверяем права администратора…');
-  // Show the current user's own ID to facilitate first-time setup.
+  const error=$('bc-admin-msg'),dashboard=$('bc-admin-dashboard'),list=$('bc-admin-list');
   try{
-    const me=await request('/api/me');
-    if(info)info.textContent='Твой Telegram ID: '+me.telegram_id;
-  }catch(e){if(info)info.textContent='Не удалось определить Telegram ID: '+e.message;}
-  try{
-    const [stats,data]=await Promise.all([request('/api/admin/status'),request('/api/admin/participants')]);
-    text(error,'✅ Доступ администратора подтверждён.');
+    // Server verifies signed Telegram initData + ADMIN_TELEGRAM_ID before
+    // returning anything. A hidden gesture is NOT an access-control mechanism.
+    const stats=await request('/api/admin/status');
+    if(!unlocked)return;
+    if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
+    text(error,'Загружаем данные…');
+    const data=await request('/api/admin/participants');
+    if(!unlocked)return;
+    text(error,'');
     if(!dashboard||!list)return;
-    dashboard.hidden=false;
     text($('bc-admin-stats'),'Зарегистрировано: '+stats.participants+' · Назначений: '+stats.drawn);
     list.replaceChildren();
     if(!(data.participants||[]).length){
@@ -76,15 +81,37 @@ async function loadAdmin(){
       list.append(card);
     }
   }catch(e){
-    if(dashboard)dashboard.hidden=true;
-    text(error,'🔒 '+e.message);
+    if(!unlocked)return;
+    if(e.message.startsWith('Нет прав администратора')){
+      hideAdmin();
+      return;
+    }
+    if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
+    text(error,'⚠️ '+e.message);
   }finally{loading=false}
+}
+const heading=document.querySelector('#admin .heading');
+let presses=0,lastPress=0;
+if(heading){
+  heading.addEventListener('click',event=>{
+    if(event.target.closest('button'))return;
+    const now=Date.now();
+    presses=(now-lastPress>3500)?1:presses+1;
+    lastPress=now;
+    if(presses>=5){
+      presses=0;
+      unlocked=true;
+      void loadAdmin();
+    }
+  });
 }
 const previousGo=window.go;
 window.go=function(id){
+  if(id!=='admin'||!document.getElementById('admin')?.classList.contains('active')){
+    hideAdmin();presses=0;
+  }
   previousGo(id);
-  if(id==='admin')void loadAdmin();
 };
 const refresh=$('bc-admin-refresh');
-if(refresh)refresh.addEventListener('click',()=>void loadAdmin());
+if(refresh)refresh.addEventListener('click',()=>{if(unlocked)void loadAdmin();});
 })();
