@@ -236,9 +236,6 @@
     if(id==='ward')void loadWard();
   };
 
-  // Clarify that photo selection is still device-only until R2 is connected.
-  const photoNote=document.querySelector('#wishes .note');
-  if(photoNote)photoNote.textContent='Фотографии пока не загружаются на сервер. Текст пожелания уже сохраняется в общей базе.';
 
   loadProfile();
 })();
