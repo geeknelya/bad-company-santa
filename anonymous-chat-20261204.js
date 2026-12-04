@@ -83,7 +83,7 @@ async function loadChat(){
  }catch(e){
   open=false;
   if(list)list.textContent='⚠️ '+(e.message||'Ошибка');
- }finally{busy=false}
+ }finally{busy=false;if(mode!==seenMode)queueMicrotask(()=>void loadChat());}
 }
 function selectChat(next){
  if(next!=='ward'&&next!=='santa')return;
