@@ -44,6 +44,22 @@ async function tgCall(token,method,payload){
  if(!response.ok||data.ok!==true)throw Error('Telegram '+method+' failed: '+(data.description||'unknown'));
  return data.result;
 }
+async function notifyAnonymousChat(env,chatId,withWhom){
+ const text=withWhom==='ward'
+  ? '🎅 Тебе пришло новое анонимное сообщение от твоего Тайного Санты!'
+  : '🎁 Тебе пришло новое сообщение от твоего подопечного.';
+ try{
+  await tgCall(env.BOT_TOKEN,'sendMessage',{
+   chat_id:chatId,
+   text:text+'\n\nОткрой мини-приложение и перейди в раздел «Анонимные сообщения».',
+   disable_web_page_preview:true
+  });
+ }catch{
+  // Telegram may be blocked or unavailable. The chat message is already saved.
+  // Never log tokens, participant IDs, or anonymous message bodies.
+  console.warn('Anonymous chat notification failed');
+ }
+}
 async function handleTelegramWebhook(req,env){
  if(req.method!=='POST'||!env.BOT_TOKEN)return new Response('Not found',{status:404});
  const supplied=req.headers.get('X-Telegram-Bot-Api-Secret-Token')||'';
@@ -97,7 +113,7 @@ async function auth(req,token){
 async function input(req){const raw=await req.text();if(raw.length>20000)throw Error('TOO_LARGE');return JSON.parse(raw)}
 const str=(v,max)=>typeof v==='string'&&v.trim().length<=max?v.trim():null;
 async function registered(env,id){return !!(await env.DB.prepare('SELECT telegram_id FROM participants WHERE telegram_id=?').bind(id).first())}
-export default {async fetch(req,env){
+export default {async fetch(req,env,ctx){
  const path=new URL(req.url).pathname,origin=req.headers.get('Origin')||'';
  if(req.method==='OPTIONS')return origin===ORIGIN?new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Content-Type, Authorization','Access-Control-Allow-Methods':'GET, POST, OPTIONS','Vary':'Origin'}}):new Response(null,{status:403});
  if(path==='/telegram/webhook')return handleTelegramWebhook(req,env);
@@ -218,7 +234,7 @@ export default {async fetch(req,env){
    if(withWhom!=='ward'&&withWhom!=='santa')return reply({error:'Invalid conversation'},400,origin);
    // Channel owner is the giver. Every participant sees only their own two channels.
    const where=withWhom==='ward'?'giver_id=?':'recipient_id=?';
-   const pairing=await env.DB.prepare('SELECT giver_id FROM draw_results WHERE '+where+' LIMIT 1').bind(id).first();
+   const pairing=await env.DB.prepare('SELECT giver_id, recipient_id FROM draw_results WHERE '+where+' LIMIT 1').bind(id).first();
    if(!pairing)return reply({status:'pending',error:'Draw not completed'},409,origin);
    if(req.method==='GET'){
     const rows=await env.DB.prepare(`
@@ -242,6 +258,9 @@ export default {async fetch(req,env){
        WHERE sender_id=? AND created_at > unixepoch()-5
      )`).bind(pairing.giver_id,id,message,id).run();
    if(!inserted.meta?.changes)return reply({error:'Please wait 5 seconds before another message'},429,origin);
+   // Resolve the recipient exclusively from the authenticated draw pairing.
+   const notificationRecipient=withWhom==='ward'?pairing.recipient_id:pairing.giver_id;
+   ctx.waitUntil(notifyAnonymousChat(env,notificationRecipient,withWhom));
    return reply({success:true},200,origin);
   }
   // Returns ONLY this authenticated participant's assigned recipient details.
