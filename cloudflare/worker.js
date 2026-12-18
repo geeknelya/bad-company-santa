@@ -44,20 +44,22 @@ async function tgCall(token,method,payload){
  if(!response.ok||data.ok!==true)throw Error('Telegram '+method+' failed: '+(data.description||'unknown'));
  return data.result;
 }
-async function notifyAnonymousChat(env,chatId,withWhom){
+async function notifyAnonymousChat(env,chatId,withWhom,isTest=false){
  const text=withWhom==='ward'
   ? '🎅 Тебе пришло новое анонимное сообщение от твоего Тайного Санты!'
   : '🎁 Тебе пришло новое сообщение от твоего подопечного.';
  try{
   await tgCall(env.BOT_TOKEN,'sendMessage',{
    chat_id:chatId,
-   text:text+'\n\nОткрой мини-приложение и перейди в раздел «Анонимные сообщения».',
+   text:(isTest?'🧪 Тестовое уведомление\n\n':'')+text+'\n\nОткрой мини-приложение и перейди в раздел «Анонимные сообщения».',
    disable_web_page_preview:true
   });
+  return true;
  }catch{
-  // Telegram may be blocked or unavailable. The chat message is already saved.
+  // Telegram may be blocked or unavailable. Real chat messages are already saved.
   // Never log tokens, participant IDs, or anonymous message bodies.
   console.warn('Anonymous chat notification failed');
+  return false;
  }
 }
 async function handleTelegramWebhook(req,env){
@@ -167,6 +169,17 @@ export default {async fetch(req,env,ctx){
     drop_pending_updates:false
    });
    return reply({success:true,webhook:'activated'},200,origin);
+  }
+  // Organizer-only test: always notify the authenticated administrator, never a supplied ID.
+  // Does not read or write D1, so it cannot change the drawing or chat history.
+  if(path==='/api/admin/test-notifications'&&req.method==='POST'){
+   const authorized=!!env.ADMIN_TELEGRAM_ID&&String(id)===String(env.ADMIN_TELEGRAM_ID).trim();
+   if(!authorized)return reply({error:'Forbidden'},403,origin);
+   const fromSanta=await notifyAnonymousChat(env,id,'ward',true);
+   // Pace messages to the same Telegram chat.
+   await new Promise(resolve=>setTimeout(resolve,1100));
+   const fromWard=await notifyAnonymousChat(env,id,'santa',true);
+   return reply({success:fromSanta&&fromWard,from_santa:fromSanta,from_ward:fromWard},200,origin);
   }
   // Organizer-only simulated draw. SELECT-only; no changes to any D1 table.
   if(path==='/api/admin/draw-preview'&&req.method==='GET'){

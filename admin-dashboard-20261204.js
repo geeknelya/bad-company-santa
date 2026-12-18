@@ -33,14 +33,58 @@ function item(label,value){
   return p;
 }
 let unlocked=false;
+function hideNotificationTest(){
+  const controls=$('bc-admin-notification-test');
+  if(controls){controls.hidden=true;controls.style.display='none';}
+}
+function showNotificationTest(){
+  const list=$('bc-admin-list');
+  if(!list)return;
+  let controls=$('bc-admin-notification-test');
+  if(!controls){
+    controls=document.createElement('div');
+    controls.id='bc-admin-notification-test';
+    controls.style.margin='12px 0';
+    const button=document.createElement('button');
+    button.type='button';
+    button.className=$('bc-admin-refresh')?.className||'primary';
+    button.textContent='🧪 Проверить уведомления';
+    const status=document.createElement('p');
+    status.className='note';
+    status.setAttribute('role','status');
+    status.textContent='Два тестовых уведомления придут только тебе.';
+    controls.append(button,status);
+    list.before(controls);
+    button.addEventListener('click',async()=>{
+      if(!unlocked||controls.hidden||button.disabled)return;
+      button.disabled=true;
+      text(status,'Отправляем тестовые уведомления…');
+      try{
+        const result=await request('/api/admin/test-notifications','POST');
+        if(result.success===true&&result.from_santa===true&&result.from_ward===true){
+          text(status,'✅ Telegram принял оба уведомления. Проверь личный чат с ботом.');
+        }else{
+          text(status,'⚠️ От Санты: '+(result.from_santa===true?'отправлено':'не отправлено')+
+            ' · От подопечного: '+(result.from_ward===true?'отправлено':'не отправлено')+
+            '. Проверь, что бот не заблокирован.');
+        }
+      }catch(e){text(status,'⚠️ '+e.message)}
+      finally{button.disabled=false}
+    });
+  }
+  controls.hidden=false;
+  controls.style.display='';
+}
 function hideAdmin(){
   unlocked=false;
+  hideNotificationTest();
   const panel=$('bc-admin-dashboard');
   if(panel){panel.hidden=true;panel.style.display='none';}
 }
 async function loadAdmin(){
   if(loading||!unlocked)return;
   loading=true;
+  hideNotificationTest();
   const error=$('bc-admin-msg'),dashboard=$('bc-admin-dashboard'),list=$('bc-admin-list');
   if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
   text(error,'🔐 Проверяем доступ…');
@@ -50,6 +94,7 @@ async function loadAdmin(){
     const stats=await request('/api/admin/status');
     if(!unlocked)return;
     if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
+    showNotificationTest();
     text(error,'Загружаем данные…');
     const data=await request('/api/admin/participants');
     if(!unlocked)return;
@@ -88,6 +133,7 @@ async function loadAdmin(){
     // Keep diagnostic visible only after the five-tap gesture.
     // Previously a 403 silently hid the panel, making the gesture look broken.
     if(e.message.startsWith('Нет прав администратора')){
+      hideNotificationTest();
       if(dashboard){dashboard.hidden=false;dashboard.style.display='';}
       text(error,'🔒 Доступ к этому разделу ограничен.');
       return;
